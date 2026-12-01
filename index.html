@@ -94,10 +94,10 @@ body {
 /* ── SECTION CARDS ── */
 .sections {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 20px;
   width: 100%;
-  max-width: 1000px;
+  max-width: 1200px;
   position: relative;
 }
 .section-card {
@@ -202,6 +202,10 @@ body {
   background: rgba(206,14,45,0.25);
 }
 
+@media (max-width: 1000px) and (min-width: 581px) {
+  .sections { grid-template-columns: repeat(2, 1fr); max-width: 760px; }
+}
+
 /* ── FOOTER ── */
 footer {
   background: var(--dark-2);
@@ -270,6 +274,15 @@ footer {
         <div class="section-card-title">Staff Resources</div>
         <div class="section-card-desc">Tryout tools, evaluation forms, master score dashboards, and roster management — password protected.</div>
         <div class="section-card-cta">Staff Login →</div>
+      </div>
+    </a>
+    <a href="awards.html" class="section-card players">
+      <div class="section-card-body">
+        <span class="section-card-icon">🏆</span>
+        <div class="section-card-label">Season Awards</div>
+        <div class="section-card-title">Team Awards</div>
+        <div class="section-card-desc">Vote for Offensive MVP, Defensive MVP and Top Dawg for Varsity, JV Black and JV Red.</div>
+        <div class="section-card-cta">Vote Now →</div>
       </div>
     </a>
   </div>
