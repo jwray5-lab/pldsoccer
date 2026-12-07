@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uniform Turn-In Tracker — PLD Soccer 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --red: #ce0e2d;
+  --red-mid: #e8324f;
+  --dark: #0e0e0e;
+  --dark-2: #1a1a1a;
+  --dark-3: #252525;
+  --white: #ffffff;
+  --border: rgba(255,255,255,0.08);
+  --ok: #22c55e;
+  --ok-bg: rgba(34,197,94,0.14);
+  --no: #e8324f;
+  --no-bg: rgba(206,14,45,0.16);
+  --rep: #f59e0b;
+  --rep-bg: rgba(245,158,11,0.16);
+}
+body { font-family: 'DM Sans', sans-serif; background: var(--dark); color: var(--white); min-height: 100vh; display: flex; flex-direction: column; }
+
+/* HEADER */
+.page-header { border-bottom: 4px solid var(--red); padding: 28px 48px; display: flex; align-items: center; gap: 20px; position: relative; overflow: hidden; }
+.page-header::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 80% 120% at 0% 50%, rgba(206,14,45,0.08) 0%, transparent 70%); pointer-events: none; }
+.back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,0.4); text-decoration: none; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); padding: 7px 14px; border-radius: 6px; flex-shrink: 0; position: relative; transition: all 0.2s; }
+.back-link:hover { color: var(--white); background: rgba(255,255,255,0.1); }
+.header-crest { width: 64px; height: 64px; flex-shrink: 0; position: relative; }
+.header-crest img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 10px rgba(206,14,45,0.4)); }
+.header-text { position: relative; flex: 1; }
+.header-eyebrow { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--red-mid); font-weight: 600; margin-bottom: 3px; }
+.header-title { font-family: 'Bebas Neue', sans-serif; font-size: 38px; letter-spacing: 4px; line-height: 1; }
+.header-title span { color: var(--red); }
+.sync { position: relative; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: rgba(255,255,255,0.4); display: flex; align-items: center; gap: 8px; }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #666; }
+.sync.live .sync-dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.sync.off .sync-dot { background: var(--red); }
+
+/* MAIN */
+.main { flex: 1; max-width: 1180px; width: 100%; margin: 0 auto; padding: 32px 32px 64px; }
+
+.tabs { display: flex; gap: 8px; margin-bottom: 24px; flex-wrap: wrap; }
+.tab { background: var(--dark-2); border: 1px solid var(--border); color: rgba(255,255,255,0.55); font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 2px; padding: 10px 22px; border-radius: 8px; cursor: pointer; transition: all 0.15s; }
+.tab:hover { color: var(--white); }
+.tab.active { background: var(--red); border-color: var(--red); color: var(--white); }
+
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.stat { background: var(--dark-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; border-top: 3px solid var(--red); }
+.stat-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.45); font-weight: 600; margin-bottom: 4px; }
+.stat-value { font-family: 'Bebas Neue', sans-serif; font-size: 34px; letter-spacing: 1px; line-height: 1; }
+.stat-value small { font-size: 18px; color: rgba(255,255,255,0.35); }
+
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: rgba(255,255,255,0.55); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chip { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.toggle { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: rgba(255,255,255,0.6); cursor: pointer; user-select: none; }
+.toggle input { accent-color: var(--red); width: 16px; height: 16px; }
+.btn { background: transparent; border: 1px solid rgba(255,255,255,0.2); color: rgba(255,255,255,0.75); font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; padding: 9px 16px; border-radius: 7px; cursor: pointer; }
+.btn:hover { border-color: var(--white); color: var(--white); }
+
+.section { background: var(--dark-2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin-bottom: 22px; }
+.section-accent { height: 3px; background: var(--red); }
+.section-head { padding: 14px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: baseline; }
+.section-title { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: 2px; }
+.section-count { font-size: 12px; color: rgba(255,255,255,0.45); }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 760px; }
+thead th { font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: var(--red-mid); font-weight: 700; padding: 12px 8px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+thead th.left { text-align: left; padding-left: 20px; }
+tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: rgba(255,255,255,0.025); }
+td { padding: 8px; text-align: center; vertical-align: middle; }
+td.name { text-align: left; padding-left: 20px; font-weight: 600; font-size: 14px; white-space: nowrap; }
+td.num { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: rgba(255,255,255,0.7); width: 48px; }
+
+select.status { width: 100%; min-width: 118px; appearance: none; -webkit-appearance: none; font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 600; padding: 7px 10px; border-radius: 20px; border: 1px solid transparent; cursor: pointer; text-align: center; text-align-last: center; }
+select.status:focus { outline: 2px solid rgba(255,255,255,0.3); }
+select.s-in  { background: var(--ok-bg);  color: var(--ok);  border-color: rgba(34,197,94,0.35); }
+select.s-out { background: var(--no-bg);  color: var(--no);  border-color: rgba(206,14,45,0.35); }
+select.s-rep { background: var(--rep-bg); color: var(--rep); border-color: rgba(245,158,11,0.35); }
+select.status option { background: var(--dark-3); color: var(--white); }
+
+.done { font-size: 22px; font-weight: 700; width: 70px; }
+.done.yes { color: var(--ok); }
+.done.no { color: var(--no); }
+tr.hidden { display: none; }
+
+footer { background: var(--dark-2); border-top: 1px solid rgba(255,255,255,0.06); padding: 18px 48px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.footer-text { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: rgba(255,255,255,0.25); }
+.footer-dot { width: 5px; height: 5px; background: var(--red); border-radius: 50%; }
+
+/* PASSWORD GATE (same as Staff Resources) */
+.pw-gate { display: none; position: fixed; inset: 0; background: var(--dark); z-index: 9999; align-items: center; justify-content: center; }
+.pw-gate.visible { display: flex; }
+.pw-box { text-align: center; width: 340px; padding: 48px 40px; }
+.pw-box-crest { width: 90px; height: 90px; margin: 0 auto 24px; }
+.pw-box-crest img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 16px rgba(206,14,45,0.4)); }
+.pw-box-eyebrow { font-size: 10px; letter-spacing: 4px; text-transform: uppercase; color: var(--red-mid); font-weight: 600; margin-bottom: 6px; }
+.pw-box-title { font-family: 'Bebas Neue', sans-serif; font-size: 30px; letter-spacing: 3px; margin-bottom: 6px; }
+.pw-box-sub { font-size: 13px; color: rgba(255,255,255,0.35); margin-bottom: 28px; }
+.pw-input { width: 100%; background: #1a1a1a; border: 1px solid #333; color: var(--white); border-radius: 8px; padding: 12px 16px; font-family: 'DM Sans', sans-serif; font-size: 15px; outline: none; text-align: center; letter-spacing: 3px; margin-bottom: 12px; }
+.pw-input:focus { border-color: var(--red); }
+.pw-error { font-size: 12px; color: #e84545; min-height: 18px; margin-bottom: 10px; }
+.pw-submit { width: 100%; background: var(--red); color: var(--white); border: none; border-radius: 8px; padding: 12px; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 700; cursor: pointer; }
+.pw-submit:hover { background: var(--red-mid); }
+.pw-back { display: inline-block; margin-top: 14px; font-size: 12px; color: rgba(255,255,255,0.25); text-decoration: none; }
+
+@media (max-width: 600px) {
+  .page-header { padding: 20px; flex-wrap: wrap; }
+  .header-title { font-size: 28px; }
+  .main { padding: 24px 14px 48px; }
+}
+@media print {
+  body { background: #fff; color: #000; }
+  .page-header { border-bottom-color: var(--red); }
+  .header-title, .section-title, td.num, td.name { color: #000; }
+  .back-link, .tabs, .toolbar .btn, .toggle, .sync, footer { display: none; }
+  .section, .stat { background: #fff; border-color: #ddd; }
+  tr.hidden { display: table-row; }
+}
+</style>
+</head>
+<body>
+
+<div class="pw-gate visible" id="pw-gate">
+  <div class="pw-box">
+    <div class="pw-box-crest"><img src="6 Star Dunbar Crest.png" alt="PLD" onerror="this.style.display='none'"></div>
+    <div class="pw-box-eyebrow">Staff Only</div>
+    <div class="pw-box-title">Uniform Turn-In</div>
+    <div class="pw-box-sub">Enter the staff password to continue.</div>
+    <input class="pw-input" type="password" id="pw-input" placeholder="Password" onkeydown="if(event.key==='Enter')submitGate()" oninput="document.getElementById('pw-error').textContent=''">
+    <div class="pw-error" id="pw-error"></div>
+    <button class="pw-submit" onclick="submitGate()">Enter</button>
+    <a class="pw-back" href="staff.html">← Back to Staff Resources</a>
+  </div>
+</div>
+
+<header class="page-header">
+  <a href="staff.html" class="back-link">← Staff Resources</a>
+  <div class="header-crest"><img src="6 Star Dunbar Crest.png" alt="PLD Crest" onerror="this.style.display='none'"></div>
+  <div class="header-text">
+    <div class="header-eyebrow">Paul Laurence Dunbar Boys Soccer · 2026</div>
+    <div class="header-title">UNIFORM <span>TURN-IN</span></div>
+  </div>
+  <div class="sync" id="sync"><span class="sync-dot"></span><span id="syncText">Connecting…</span></div>
+</header>
+
+<main class="main">
+  <div class="tabs" id="tabs"></div>
+  <div class="stats" id="stats"></div>
+  <div class="toolbar">
+    <div class="legend">
+      <span><i class="chip" style="background:var(--ok)"></i>Turned In</span>
+      <span><i class="chip" style="background:var(--no)"></i>Not Turned In</span>
+      <span><i class="chip" style="background:var(--rep)"></i>Needs Replaced</span>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <label class="toggle"><input type="checkbox" id="onlyOpen"> Show only players still owing</label>
+      <button class="btn" onclick="window.print()">Print</button>
+    </div>
+  </div>
+  <div id="sections"></div>
+</main>
+
+<footer>
+  <div class="footer-text">PLD Boys Soccer · 2026 Season</div>
+  <div class="footer-dot"></div>
+  <div class="footer-text">Changes save automatically for all staff</div>
+</footer>
+
+<script>
+// ── Staff password (same as Staff Resources) ──
+const PASS = '2026pldstaff';
+const SESSION_KEY = 'staffAuth';
+function submitGate() {
+  const inp = document.getElementById('pw-input');
+  if (inp.value === PASS) {
+    sessionStorage.setItem(SESSION_KEY, '1');
+    document.getElementById('pw-gate').classList.remove('visible');
+  } else {
+    document.getElementById('pw-error').textContent = 'Incorrect password.';
+  }
+}
+if (sessionStorage.getItem(SESSION_KEY) === '1') document.getElementById('pw-gate').classList.remove('visible');
+
+// ── Items ──
+const ITEM_LABELS = {
+  backpack: 'Backpack',
+  homeJersey: 'Home Jersey', homeShorts: 'Home Shorts',
+  awayJersey: 'Away Jersey', awayShorts: 'Away Shorts',
+  quarterZip: 'Quarter Zip',
+  greenJersey: 'Green Jersey', greenShorts: 'Green Shorts',
+  orangeJersey: 'Orange Jersey', orangeShorts: 'Orange Shorts',
+  yellowJersey: 'Yellow Jersey', yellowShorts: 'Yellow Shorts'
+};
+
+// ── Rosters ──
+const TEAMS = {
+  varsity: {
+    name: 'Varsity',
+    fieldItems: ['backpack','homeJersey','homeShorts','awayJersey','awayShorts','quarterZip'],
+    gkItems: ['backpack','greenJersey','greenShorts','orangeJersey','orangeShorts','quarterZip'],
+    field: [
+      ['2','Nico Hernandez'],['4','Jaleel Cadgan'],['5','Eyasu Getaneh'],['6','Adam Fidowicz'],
+      ['7','Joseph Feola'],['8','Jesus Gutierrez'],['9','Harrison Pope'],['10','Landon Fair'],
+      ['11','Lincoln Salsman'],['12','Darwin Doodnauth'],['13','Junior Valdivia'],['14','Sebastian Strachan'],
+      ['15','Justin Calixtro'],['16','Carson Fair'],['17','Mac Messer'],['18','Christian Hernandez'],
+      ['19','Ulises Diaz'],['20','Nicolas Silva'],['21','Alex Naydenov'],['23','Jonathan Chavez'],
+      ['27','Rhodes Theakston'],['28','Xander Windsor']
+    ],
+    gk: [['00','Oliver (Ollie) Diaz'],['0','Micah Spencer'],['1','Tristan Roentz']]
+  },
+  jvBlack: {
+    name: 'JV Black',
+    fieldItems: ['backpack','homeJersey','homeShorts','awayJersey','awayShorts'],
+    gkItems: ['backpack','orangeJersey','orangeShorts'],
+    field: [
+      ['2','Angel Ramirez'],['4','Kellen Daugherty'],['6','Ryder Hays'],['9','Cash Donoghue'],
+      ['10','Joochan Shin'],['11','Dylan Collins'],['12','Mark Wilson'],['13','Oliver Pulito'],
+      ['15','Derek Montoya Alvarado'],['16','Fernando Arellano'],['17','Alejandro Castellanos'],['18','Yaseen Agoub'],
+      ['20','Pablo Enriquez'],['21','Kieran Derbyshire'],['22','Speed Price'],['24','Vidal Simo'],
+      ['28','Elijah Ngumoya'],['29','Carter Peyton'],['30','Ismail Khan'],['32','Mason Kelly']
+    ],
+    gk: [['00','Colton Brewer'],['0','Johncarlo Santiago']]
+  },
+  jvRed: {
+    name: 'JV Red',
+    fieldItems: ['backpack','homeJersey','homeShorts','awayJersey','awayShorts'],
+    gkItems: ['backpack','yellowJersey','yellowShorts'],
+    field: [
+      ['3','Christian Jones'],['5','Edoardo Leonardi'],['7','Levi Hollen'],['8','Brandon Cuellar'],
+      ['14','Didier Magallanes Chavez'],['19','Ronan Fleming'],['23','Elijah Kelly'],['25','Preston Brassine'],
+      ['26','Parker Leugers'],['27','Channing Ma'],['31','Justin Chavez'],['33','Bentley Hardin'],
+      ['34','Prikash Kharel'],['35','Carter Crovo'],['36','Killian Sullivan'],['37','Jose Abad'],
+      ['38','Jose Quintos Gil'],['39','Alex Fidowicz']
+    ],
+    gk: [['00','Liam Terry'],['0','Spencer Patton']]
+  }
+};
+
+const STATUSES = [
+  { v: 'in',  label: 'Turned In',      cls: 's-in' },
+  { v: 'out', label: 'Not Turned In',  cls: 's-out' },
+  { v: 'rep', label: 'Needs Replaced', cls: 's-rep' }
+];
+const CLS = { in: 's-in', out: 's-out', rep: 's-rep' };
+
+// ── Firebase (same project as the rest of the site) ──
+firebase.initializeApp({
+  apiKey: "AIzaSyCSWl0deRXE3ieLMM2TQy1h6rUmzTr0-W4",
+  authDomain: "pld-soccer-tryout-evaluations.firebaseapp.com",
+  databaseURL: "https://pld-soccer-tryout-evaluations-default-rtdb.firebaseio.com",
+  projectId: "pld-soccer-tryout-evaluations",
+  storageBucket: "pld-soccer-tryout-evaluations.firebasestorage.app",
+  messagingSenderId: "130088370427",
+  appId: "1:130088370427:web:e4f0d1f9f6b9f8e8c1b6f1"
+});
+const db = firebase.database();
+const ROOT = db.ref('uniforms2026/turnin');
+
+let data = {};
+let currentTeam = 'varsity';
+
+function keyFor(name) { return name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); }
+function statusOf(team, group, name, item) {
+  const p = (((data[team] || {})[group] || {})[keyFor(name)]) || {};
+  return p[item] || 'out';
+}
+function isDone(team, group, name, items) { return items.every(i => statusOf(team, group, name, i) === 'in'); }
+
+function renderTabs() {
+  const el = document.getElementById('tabs');
+  el.innerHTML = '';
+  Object.entries(TEAMS).forEach(([k, t]) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (k === currentTeam ? ' active' : '');
+    b.textContent = t.name;
+    b.onclick = () => { currentTeam = k; render(); };
+    el.appendChild(b);
+  });
+}
+
+function renderStats() {
+  const t = TEAMS[currentTeam];
+  let players = 0, done = 0, rep = 0, out = 0;
+  [['field', t.field, t.fieldItems], ['gk', t.gk, t.gkItems]].forEach(([g, list, items]) => {
+    list.forEach(([, name]) => {
+      players++;
+      if (isDone(currentTeam, g, name, items)) done++;
+      items.forEach(i => {
+        const s = statusOf(currentTeam, g, name, i);
+        if (s === 'rep') rep++;
+        if (s === 'out') out++;
+      });
+    });
+  });
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Players Fully Turned In</div><div class="stat-value">${done} <small>/ ${players}</small></div></div>
+    <div class="stat"><div class="stat-label">Players Still Owing</div><div class="stat-value">${players - done}</div></div>
+    <div class="stat"><div class="stat-label">Items Not Turned In</div><div class="stat-value">${out}</div></div>
+    <div class="stat"><div class="stat-label">Items Needing Replacement</div><div class="stat-value">${rep}</div></div>`;
+}
+
+function sectionHTML(group, title, list, items) {
+  const onlyOpen = document.getElementById('onlyOpen').checked;
+  const doneCount = list.filter(([, n]) => isDone(currentTeam, group, n, items)).length;
+  let rows = '';
+  list.forEach(([num, name]) => {
+    const done = isDone(currentTeam, group, name, items);
+    let cells = '';
+    items.forEach(item => {
+      const s = statusOf(currentTeam, group, name, item);
+      const opts = STATUSES.map(o => `<option value="${o.v}" ${o.v === s ? 'selected' : ''}>${o.label}</option>`).join('');
+      cells += `<td><select class="status ${CLS[s]}" data-group="${group}" data-name="${name}" data-item="${item}">${opts}</select></td>`;
+    });
+    rows += `<tr class="${onlyOpen && done ? 'hidden' : ''}">
+      <td class="num">${num}</td><td class="name">${name}</td>${cells}
+      <td class="done ${done ? 'yes' : 'no'}">${done ? '✔' : '✘'}</td></tr>`;
+  });
+  const heads = items.map(i => `<th>${ITEM_LABELS[i]}</th>`).join('');
+  return `<div class="section"><div class="section-accent"></div>
+    <div class="section-head"><div class="section-title">${title}</div><div class="section-count">${doneCount} of ${list.length} fully turned in</div></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>#</th><th class="left">Player</th>${heads}<th>All In</th></tr></thead>
+      <tbody>${rows}</tbody></table></div></div>`;
+}
+
+function render() {
+  const t = TEAMS[currentTeam];
+  renderTabs();
+  renderStats();
+  document.getElementById('sections').innerHTML =
+    sectionHTML('field', 'Field Players', t.field, t.fieldItems) +
+    sectionHTML('gk', 'Goalkeepers', t.gk, t.gkItems);
+}
+
+document.getElementById('sections').addEventListener('change', e => {
+  const sel = e.target;
+  if (!sel.matches('select.status')) return;
+  const { group, name, item } = sel.dataset;
+  sel.className = 'status ' + CLS[sel.value];
+  ROOT.child(currentTeam).child(group).child(keyFor(name)).child(item).set(sel.value)
+    .catch(err => alert('Could not save this change. Check your connection and try again.\n\n' + err.message));
+});
+document.getElementById('onlyOpen').addEventListener('change', render);
+
+db.ref('.info/connected').on('value', snap => {
+  const s = document.getElementById('sync');
+  s.className = 'sync ' + (snap.val() ? 'live' : 'off');
+  document.getElementById('syncText').textContent = snap.val() ? 'Live · Saving for all staff' : 'Offline';
+});
+
+ROOT.on('value', snap => { data = snap.val() || {}; render(); },
+  err => { document.getElementById('syncText').textContent = 'Not saving: ' + err.code; });
+
+render();
+</script>
+</body>
+</html>
